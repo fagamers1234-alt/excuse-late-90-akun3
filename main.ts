@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Akun 3 entry for "Funniest One-Line Excuse for Being Late" (make.fun).
@@ -31,6 +31,19 @@ if (CLICHES.some((c) => text.toLowerCase().includes(c))) {
 }
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const outFile = join(outDir, "entry.txt");
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), text + "\n", "utf8");
-console.log(`Wrote ${text.length}-character entry to ${join(outDir, "entry.txt")}`);
+writeFileSync(outFile, text + "\n", "utf8");
+
+// Round-trip verification: read the file back and confirm it holds
+// exactly the validated entry (plus the trailing newline), so a silent
+// write failure or encoding surprise can never ship a bad entry.
+const roundTrip = readFileSync(outFile, "utf8");
+if (roundTrip !== text + "\n") {
+  throw new Error("round-trip verification failed: entry.txt content mismatch");
+}
+const gated = roundTrip.replace(/\n$/, "");
+if (gated.length < 1 || gated.length > 200 || gated.trim().length === 0) {
+  throw new Error("round-trip verification failed: entry fails the 1-200 char gate");
+}
+console.log(`Wrote ${text.length}-character entry to ${outFile} (round-trip verified)`);
